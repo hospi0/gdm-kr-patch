@@ -2743,3 +2743,14 @@ VRAM 오프셋 = `0x866F7 − 0x7BDC7 = 0xA930`, 텍스처 시작 = `0xA930 − 
 - 글자 번호는 v0.9 고정(`kocodes_v09.tsv`), 새 음절은 뒤에만. 묶음 전용 1바이트 사본 `kocodes_one.tsv`, 명장면 목록용 `kocodes_scene.tsv`.
 - 도감 이름은 구역이 넘친 만큼만 붙여 쓴다(`build_museum.py`). 저장 화면 «げんざい» 는 붙은 이름표라 주소 참조로 찾는다(`menu_labels.py`).
 - 패치md5 F8BE79F0DB48EA3AC528256BC62EA1A1 = F: 설치본, zip F5E3557C8EA75DB974736025CABEC2CF.
+
+### 12-25 낮: 글꼴 획·오프닝 로고
+- «계·세·에» 뭉개짐 = 글꼴 보정(gap)이 «게임이 가로로 굵게 찍는다»는 틀린 전제로 획을 깎은 것. 두 게임 상태 메모리 전수에서 굵게 찍힌 글자 0 (본편 `work/boldchk.py`). 깎기를 빼고 왼쪽 빈 칸만 한 점 당김(`font_apply.left`, 압축 크기 때문).
+- 뮤지엄 v0.91 같은 번호로 교체(공개 릴리즈 포함): 패치md5 9D4E20F0E1ABF2DD212B50059CF39F56, zip 650ECEC77A2F31950EB66C6BAAC73EAF. 배포 = `tools/make_dist.py v0.91`. 소스(font_apply·make_dist·문서)는 커밋 안 함.
+- 뮤지엄 빌드 끝의 runs_verify·verify_ui_dup 불일치는 뒤 단계가 다시 쓴 자리라 나는 헛경고(공개판과 파일 대조로 확인).
+
+## 2026-12-26 v0.92 — 타이틀 부제 빛 장면·전투 메시지·상점·메뉴 누락
+- 타이틀 부제 = 264×24 그림 **11장**(0 = 평소, 1~10 = 빛이 지나가는 장면). 0번만 한글이었다 → `build_title_gfx.shine()` 이 원본 장면의 가로 위치별 색을 재어 한글에 칠함.
+- 전투 메시지(BBG 구역 2) 조각 = `build_bbg_half.MSG`. 은·는은 이름마다 달라 쓰지 않음.
+- 한 글자 이름표 `ﾋ` 불·`ｺ` 개 = `menu_labels.LABELS`, 아이템·마나 에그 없음 = `halfmenu_ko.HALF_MENU`. 마나에그 → «마나 에그» 통일.
+- 패치md5 BBBD11A37D51C2329FBAAA0C4CC8A1DE = F: 설치본.

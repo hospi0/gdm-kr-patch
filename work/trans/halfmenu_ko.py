@@ -17,6 +17,8 @@
 """
 
 HALF_MENU = {
+    ('FIELD_CMDMN.BIN', 0x161D6): '아이템',      # {03}アイテム(짝 魔法) — 12-26 누락
+    ('FIELD_SHOP.BIN', 0xE6ED): '마나 에그 없음',  # {03}マナエッグ{04}がありません
     ('FIELD_CMDMN.BIN', 0x16072): '스킬',      # スキル
     ('FIELD_CMDMN.BIN', 0x16077): '상태',      # ステータス
     ('FIELD_SAVER.BIN', 0x0F98C): '로드',      # ロード

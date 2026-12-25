@@ -2,7 +2,7 @@
 """kocodes.tsv 의 전 슬롯에 실제 글리프를 그려 FDATA.BIN을 재빌드한다.
 
 폰트 = 네오둥근모(NeoDunggeunmo, 16px 비트맵 글꼴) — 2026-12-26 사용자 선택(갈무리11 12px 은 원본보다 작고 가늚).
-  게임이 가로로 한 점 더 굵게(G|G>>1) 찍으므로, 그때 메워질 1점 틈은 왼쪽 획을 한 점 줄여 남긴다(gap).
+  게임은 글꼴 그대로 찍는다(가로 굵게 없음 — 두 게임 상태 메모리 전수 확인). 예전 «틈 보정»은 획을 깎아 뺐다(2026-12-26, «계»).
 """
 import os
 import sys
@@ -17,24 +17,16 @@ SIZE, THR = 16, 128
 PUNCT_DY = {',': 2, '.': 2}          # 쉼표·마침표는 기준선 쪽으로 내림
 
 
-def gap(rows):
-    """오른끝이 찼으면 한 칸 왼쪽으로 옮기고, 게임의 가로 굵게로 메워질 1점 틈을 남긴다"""
-    if any(v & 1 for v in rows) and not any(v & 0x8000 for v in rows):
-        rows = [v << 1 for v in rows]
-    out = []
-    for v in rows:
-        for x in range(1, 14):
-            if v >> (15 - x) & 1 and v >> (16 - x) & 1 and not v >> (14 - x) & 1 and v >> (13 - x) & 1:
-                v &= ~(1 << (15 - x))
-        out.append(v)
-    return out
+def left(rows):
+    """왼끝 칸이 비었으면 한 칸 왼쪽으로 — 글자 사이 간격은 그대로고 압축 크기가 준다. 획은 깎지 않는다"""
+    return rows if any(v & 0x8000 for v in rows) else [v << 1 & 0xFFFF for v in rows]
 
 
 def glyph_rows(ch):
     """글자 → 16행(글꼴 데이터 그대로). 그림에 글자를 박는 빌더(build_mtout_gfx)도 이것을 쓴다"""
     if not ch.strip():
         return [0] * 16
-    rows = gap(render(ch, NEODGM, SIZE, THR, dy=PUNCT_DY.get(ch, 0)))
+    rows = left(render(ch, NEODGM, SIZE, THR, dy=PUNCT_DY.get(ch, 0)))
     assert any(rows), ('글꼴에 없는 글자', ch)
     return rows
 

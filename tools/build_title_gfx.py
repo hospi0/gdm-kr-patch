@@ -175,7 +175,44 @@ def do_sub(blob):
             break
     buf = aatext.compose(cov, [rgb[YEL], rgb[GRN], rgb[DARK]], w, h, rgb, set(orig) - {0})   # 원본 부제 색인 안에서 섞음
     print('  부제 글자 %dpx · 몸 %s · 테두리 %s · 바깥선 %s' % (size, rgb[YEL], rgb[GRN], rgb[DARK]))
-    return bytes(buf) + blob[w * h:]
+    out = bytes(buf) + b''.join(shine(blob, n, cov, rgb) for n in range(1, len(blob) // (w * h)))   # 264×24 가 11장 — 1‥10 은 빛이 왼쪽→오른쪽으로 지나가는 장면
+    assert len(out) == len(blob)
+    return out
+
+
+def shine(blob, n, cov, rgb):
+    """빛 지나가는 장면 n: 원본 장면에서 세 층(몸·테두리·바깥선)의 가로 위치별 색을 재어, 한글 글자 폭에 맞춰 줄여 같은 글자에 칠한다"""
+    w, h = SUB['w'], SUB['h']; f0 = blob[:w * h]; fn = blob[n * w * h:(n + 1) * w * h]
+    ink = [x for x in range(w) if any(cov[-1][y][x] > 0.5 for y in range(h))]
+    jp = [x for x in range(w) if any(f0[y * w + x] for y in range(h))]
+    k0, k1, j0, j1 = ink[0], ink[-1], jp[0], jp[-1]
+    prof = []
+    for base in (70, 42, 25):
+        near = [i for i in set(f0) - {0} if sum((a - b) ** 2 for a, b in zip(rgb[i], rgb[base])) < 2500]
+        pts = [(x, rgb[fn[y * w + x]]) for y in range(h) for x in range(w) if f0[y * w + x] in near and fn[y * w + x]]
+        col = []
+        for x in range(w):
+            X = j0 + (x - k0) * (j1 - j0) / (k1 - k0); R = 5.0
+            while True:
+                q = [(1 - abs(px - X) / R, c) for px, c in pts if abs(px - X) < R]
+                if len(q) >= 8 or R > 60: break
+                R *= 1.4
+            t = sum(a for a, _ in q) or 1
+            col.append(tuple(sum(a * c[i] for a, c in q) / t for i in range(3)))
+        prof.append(col)
+    cands = sorted(set(fn) - {0}); cache = {}; out = bytearray(w * h)
+    for y in range(h):
+        for x in range(w):
+            c = [l[y][x] for l in cov]
+            if c[-1] < 0.5: continue
+            v = [0.0] * 3; prev = 0.0
+            for k, ck in enumerate(c):
+                part = max(0.0, ck - prev); prev = max(prev, ck)
+                for i in range(3): v[i] += prof[k][x][i] * part
+            key = tuple(int(round(a / c[-1])) for a in v)
+            if key not in cache: cache[key] = min(cands, key=lambda i: sum((a - b) ** 2 for a, b in zip(rgb[i], key)))
+            out[y * w + x] = cache[key]
+    return bytes(out)
 
 
 def do_menu(dat):

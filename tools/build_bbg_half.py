@@ -64,11 +64,22 @@ import names_tsv
 NT = names_tsv.load()
 
 
+# 전투 메시지 조각(구역 2) — 앞뒤에 이름·기술명이 붙는 글이라 표 대조로는 못 잡는다(12-26 누락). 원본 바이트 → 온전한 번역
+#   이름+의+『무기』+스킬레벨 상승 / 이름+ "기술" 습득 / 부활의 비석으로 +이름+ 부활했다 — 은·는은 이름마다 달라 쓰지 않는다
+_P = lambda s: B.encode(s, KO)
+MSG = {bytes.fromhex(a): b for a, b in {
+    '0397c298a582d004': _P('저스틴'), '72': _P('의'), 'f8f9': _P('공격'),
+    '123bd699ae123c': _P('『메이스』'), '123b9fc3123c': _P('『도끼』'), '123bd5b6123c': _P('『채찍』'),
+    '73032204': b' \x03\x22\x04', '03220494138b1448032104': b'\x03\x22\x04 ' + _P('습득') + b'\x03\x21\x04',
+    '107b113572' + '11a8108e6b': _P('부활의 비석으로') + b' ', '73107b11355b63ed': b' ' + _P('부활했다！')}.items()}
+
+
 def full(orig_sec, cur_sec):
     """설명 구역: 원문이 통합 표에 있으면 온전한 번역, 없으면 지금 빌드 조각"""
     o, c = T.fw_split(orig_sec), T.fw_split(cur_sec); r = []
     for i, x in enumerate(c):
         j = B.decode(o[i]).strip() if i < len(o) and o[i] else ''
+        if i < len(o) and o[i] in MSG: r.append(MSG[o[i]]); continue
         if j == '禁': r.append(b''); continue           # 안 쓰는 번호
         r.append(B.encode(NT[j].replace('+', '十'), KO) if j in NT else EX.get(x, T.fw_rstrip(x)))
     return r
@@ -169,7 +180,7 @@ def verify(data, off, ln, expect, cur, orig):
                 print('    ✗ 구역%d #%d %r != %r' % (sec, i, got, want))
     Sc = T.sections(cur, off, ln); So = T.sections(orig, off, ln)
     for k in (2, 4, 7, 8):
-        a_, b_ = [T.fw_rstrip(x) for x in T.fw_split(S[k])], (full(So[k], Sc[k]) if k != 8 else [b''] + [T.fw_rstrip(x) for x in T.fw_split(Sc[k])][1:])
+        a_, b_ = T.fw_split(S[k]), (full(So[k], Sc[k]) if k != 8 else [b''] + [T.fw_rstrip(x) for x in T.fw_split(Sc[k])][1:])
         while a_ and a_[-1] == b'': a_.pop()
         while b_ and b_[-1] == b'': b_.pop()
         if a_ != b_:
