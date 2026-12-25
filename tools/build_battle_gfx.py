@@ -40,8 +40,8 @@ SETS = [
         (0x44C40, 56, 16, '＼도구', 0xFE80, G11),
         (0x450A0, 48, 16, '저스틴', 0xFE80, 'head'), (0x45220, 48, 16, '피나', 0xFE80, 'head'),   # 머리 위 이름판(2026-10-14 사용자 스테이트)
         (0x453A0, 48, 16, '수', 0xFE80, 'head'),
-        (0x45520, 48, 16, '가드인', 0xFE80, 'head'), (0x456A0, 48, 16, '랩', 0xFE80, 'head'), (0x45820, 48, 16, '밀다', 0xFE80, 'head'),
-        (0x459A0, 48, 16, '기드', 0xFE80, 'head'), (0x45B20, 48, 16, '리에테', 0xFE80, 'head'),   # 나머지 이름판(スー 뒤 0x180 간격)
+        (0x45520, 48, 16, '가드윈', 0xFE80, 'head'), (0x456A0, 48, 16, '라프', 0xFE80, 'head'), (0x45820, 48, 16, '밀다', 0xFE80, 'head'),
+        (0x459A0, 48, 16, '귀도', 0xFE80, 'head'), (0x45B20, 48, 16, '리에테', 0xFE80, 'head'),   # 나머지 이름판(スー 뒤 0x180 간격)
         (0x477C0, 32, 16, '마법', 0xFE80, ('emboss', dict(body=0xF, hi=None, shade=0xE, shadow=0x1, font='G11'))),
         (0x473A0, 16, 16, '기', 0xFE80, ('emboss', dict(body=0xF, hi=None, shade=0xE, shadow=0x1, font='G11'))),   # 技 → «기» 한 글자, 마법과 같은 글꼴(사용자 지시)
         # 2026-10-14 전투추가: 8번째 링 라벨 ＼わざ・まほう · 도구 창 머리 道具 · 작전 창(머리·탭·작전 이름 8개)
@@ -62,7 +62,12 @@ SETS = [
         (0x5BC0, 48, 12, '수', 0xFC08, ('emboss', dict(body=0xE, hi=None, shade=None, shadow=0x1, font='G11', plate=True))),
         # 나머지 파티 이름표(スー 뒤 48×14, 0x150 간격 — 2026-10-14 사용자 «다른 이름판»)
         ] + [(0x5CE0 + 0x150 * k, 48, 14, t, 0xFC08, ('emboss', dict(body=0xE, hi=None, shade=None, shadow=0x1, font='G11', plate=True)))
-             for k, t in enumerate(['가드인', '랩', '밀다', '기드', '리에테'])]),
+             for k, t in enumerate(['가드윈', '라프', '밀다', '귀도', '리에테'])]
+        # 2026-12-25 무기·속성 레벨업 팝업 10장(0x98E0, 48×16, 0x180 간격) + 능력치 레벨 5장 — 글꼴로 찍는 글자가 아니라 이 블록의 구운 그림(색표 FCA0)
+        + [(0x98E0 + 0x180 * k, 48, 16, t + ' 레벨업', 0xFCA0, 'lvup')
+           for k, t in enumerate(['나이프', '소드', '메이스', '도끼', '채찍', '사격', '불', '물', '바람', '땅'])]
+        + [(v, w, 16, t + ' 레벨', 0xFCA0, 'lvup')
+           for v, w, t in ((0xA960, 48, '공격'), (0xAAE0, 48, '방어'), (0xAC60, 40, '이동'), (0xADA0, 48, '민첩'), (0xAF20, 48, '최대 HP'))]),
     # D. 기술 창 머리 「しゅうとくスキル」 — MGDAT 0xC6A4 판 코덱 → VDP2 0x3400, 셀 0x1B2‥0x1B9 가로 한 줄(64×8)
     #    (영문 pVDF_battlemenu_fold 기록의 디스크 원시 0xEB0674). 테두리 점무늬(2·e·9·b) 위 글자(f·d·1).
     ('D', 'BATLE_MGDAT.BIN', 0xC6A4, 0x3400, None, {'tiles': list(range(0x1B2, 0x1BA)), 'text': '습득 스킬'}),
@@ -309,6 +314,43 @@ def emboss(px, w, h, text, st):
     return new, size
 
 
+def lvup(px, w, h, text):
+    """레벨업 팝업: 갈무리11 Condensed 한 줄(높이 11, 글자마다 잉크 폭 + 1칸), 가운데 맞춤. 높이 16 에 한글 두 줄은 붙어서 안 읽힘.
+    폭을 넘으면 띄어쓰기 3→2칸, 그다음 ㅡ 로 끝나는 글자(프·스)의 가로줄 양 끝 1칸씩만 줄임(띄어쓰기는 늘 남김).
+    색 = 그 그림의 몸(가장 많은 두 밝은 번호 중 큰 것) + 오른쪽·아래 검은 그림자 1"""
+    cnt = Counter(v for row in px for v in row if v > 1)
+    body = max(v for v, n in cnt.most_common(2))
+    f = ImageFont.truetype(G11.replace('Galmuri11-Bold', 'Galmuri11-Condensed'), 12)
+
+    def ink(sp, trim):
+        pts = set(); x = 0
+        for c in text:
+            if c == ' ':
+                x += sp; continue
+            im = Image.new('1', (24, 24), 0); d = ImageDraw.Draw(im); d.fontmode = '1'; d.text((2, 4), c, font=f, fill=1)
+            q = [(a, b) for b in range(24) for a in range(24) if im.getpixel((a, b))]
+            l, r = min(a for a, b in q), max(a for a, b in q)
+            if trim and c in '프스':
+                l, r = l + 1, r - 1; q = [(a, b) for a, b in q if l <= a <= r]
+            pts |= {(x + a - l, b) for a, b in q}; x += r - l + 2
+        return pts, x - 1
+    for sp, trim in ((3, 0), (2, 0), (2, 1)):
+        pts, tw = ink(sp, trim)
+        if tw < w:
+            break
+    assert tw < w, (text, tw, w)
+    t = min(b for a, b in pts); x0 = (w - 1 - tw) // 2; y0 = (h - 1 - (max(b for a, b in pts) - t + 1)) // 2
+    on = {(a + x0, b - t + y0) for a, b in pts}
+    new = [[0] * w for _ in range(h)]
+    for y in range(h):
+        for x in range(w):
+            if (x, y) in on:
+                new[y][x] = body
+            elif any((x - dx, y - dy) in on for dx, dy in ((1, 0), (0, 1), (1, 1))):
+                new[y][x] = 1
+    return new, 12
+
+
 def fit_table(data, lut, mode, rl, budget):
     """자리를 넘으면 9바이트 부호 길이표의 두 칸을 맞바꿔 가며(유효 표만) 줄이기 — 자리에 들면 멈춤."""
     import itertools
@@ -423,7 +465,9 @@ def main():
             off = vram - base
             pal = lut_rgb(DEFST if DEF_LO <= vram < DEF_HI else NEWST if NEW_LO <= vram < NEW_HI or vram == 0x44E00 else stf, col)   # 전투추가 셀은 그 화면 스테이트 색
             px = get4(blk, off, w, h)
-            if font == 'head':
+            if font == 'lvup':
+                pal = lut_rgb('전투추가/무기 레벨업.state', col); new, size = lvup(px, w, h, text)
+            elif font == 'head':
                 new, size = headplate(px, w, h, text)
             elif isinstance(font, tuple):
                 new, size = emboss(px, w, h, text, font[1])

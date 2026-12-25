@@ -11,7 +11,7 @@ import struct
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import iso9660 as I
 
-TRACK1 = (r'C:/claude/roms/ss/Grandia - Digital Museum (Japan) (Rev A) (10M)'
+TRACK1 = (r'D:/hospi/My Documents/한글패치/SS/ss/Grandia - Digital Museum (Japan) (Rev A) (10M)'
           r'/Grandia - Digital Museum (Japan) (Rev A) (10M) (Track 1).bin')
 
 

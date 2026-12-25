@@ -28,7 +28,7 @@ import iso9660 as I
 # 2026-10-16: 원본이 다시 C:/claude/roms/ss/ 바로 아래로 옮겨짐(md5 59b19105… 같음).
 # 2026-10-14: F: 이중 폴더 사본이 사라져 사용자가 C:/claude/roms/ss/완료/… 에 원본을 둠(md5 59b19105…,
 #   `work/dm` 104개와 바이트 일치 확인). ⚠️`work/dm_all` 의 글 파일 76개는 패치 ISO 에서 뽑힌 것이라 원본 판정에 쓰지 말 것.
-SRC = (r'C:/claude/roms/ss/Grandia - Digital Museum (Japan) (Rev A) (10M)'
+SRC = (r'D:/hospi/My Documents/한글패치/SS/ss/Grandia - Digital Museum (Japan) (Rev A) (10M)'
        r'/Grandia - Digital Museum (Japan) (Rev A) (10M) (Track 1).bin')
 DSTDIR = (r'F:/hospi/roms/ss roms/Grandia - Digital Museum (Japan) (Rev A) (10M)')
 DSTNAME = 'Grandia - Digital Museum (Japan) (Rev A) (10M) (Track 1).bin'

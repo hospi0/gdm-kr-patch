@@ -26,7 +26,7 @@ import half_ko as K
 import han8gdm
 from sh2asm import Asm
 
-BLOB_OFF = 0x7800                    # FDATA 파일 오프셋(= RAM 0x00200000 + BLOB_OFF)
+BLOB_OFF = 0x8000                    # FDATA 파일 오프셋(= RAM 0x00200000 + BLOB_OFF)
 BLOB_RAM = 0x00200000 + BLOB_OFF
 FONT_LIMIT = 0xAA03                  # 전각 폰트 구간 하드 상한(font_build.FULL_LIMIT)
 VRAM = 0x25E00000

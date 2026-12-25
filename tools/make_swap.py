@@ -43,7 +43,43 @@ def load(path):
     return out
 
 
+FROZEN = 'work/trans/kocodes_v09.tsv'
+
+
+def frozen():
+    """공개판(v0.9) 글자 번호를 그대로 쓴다 — 새 글자는 뒤에만 덧붙이고 순서는 절대 안 바꾼다.
+    명장면 목록에 리프 없는 글자가 있으면 멈춘다(교환하지 말고 문구를 바꿀 것)."""
+    avail = {int(k) for k in json.load(open(TREE))['codes']}
+    raw = open(FROZEN, 'rb').read()
+    cur = open(OUT, 'rb').read()
+    if not cur.startswith(raw):
+        open(OUT, 'wb').write(raw)
+    rev = {}
+    for c, ch in load(OUT).items():
+        rev.setdefault(ch, c)
+    rev.update({b: int(a, 16) for a, b in (l.rstrip('\n').split('\t') for l in open('work/trans/kocodes_scene.tsv', encoding='utf-8'))})   # 명장면 목록 전용 사본 글자
+    bad = {}
+    for v in json.load(open(TABLE, encoding='utf-8')).values():
+        for ch in v:
+            c = rev.get(ch)
+            if c is None:
+                if '가' <= ch <= '힣':
+                    bad[ch] = v
+                continue
+            b = [c + 0x20 & 0xFF] if c < 0xE0 else [0x10 + (c - 0xE0) // 256, (c - 0xE0) % 256]
+            if 0 in b or any(x not in avail for x in b):
+                bad[ch] = v
+    print('글자 번호 고정(v0.9) %d자 · 명장면 목록에 못 쓰는 글자 %d' % (len(rev), len(bad)))
+    for ch, v in bad.items():
+        print('  ★', ch, v)
+    if bad:
+        raise SystemExit(1)
+
+
 def main():
+    import os
+    if os.path.exists(FROZEN):
+        return frozen()
     codes = {int(k): v for k, v in json.load(open(TREE))['codes'].items()}
     avail = set(codes)
 

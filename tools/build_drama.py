@@ -28,7 +28,7 @@ from punct import squeeze                                                # noqa:
 
 TSV = os.path.join(ROOT, 'work', 'trans', 'drama_ko.tsv')   # my files/drama_001_번역.tsv(사용자 번역) 복사본 + 인명 통일(가드인·뮤렌·가라일)
 FONT = r'C:\claude\utils\font\Galmuri-v2.40.3\Galmuri11.ttf'
-TRACK = (r'C:/claude/roms/ss/Grandia - Digital Museum (Japan) (Rev A) (10M)'
+TRACK = (r'D:/hospi/My Documents/한글패치/SS/ss/Grandia - Digital Museum (Japan) (Rev A) (10M)'
          r'/Grandia - Digital Museum (Japan) (Rev A) (10M) (Track 1).bin')
 
 # 시계

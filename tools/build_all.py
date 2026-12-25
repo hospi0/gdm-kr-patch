@@ -27,6 +27,7 @@ STEPS = [
     ('MDT 대사', ['tools/runs_build.py']),
     ('  └ 런 우회 패처', ['tools/patch_missed.py']),
     ('  └ 배너 へ 제거', ['tools/strip_he.py']),
+    ('  └ 상자 단위 교정', ['tools/box_fix.py']),   # runs_build·patch_missed·strip_he **뒤**, 드라마 자막 앞
     ('UI FIELD', ['tools/ui_build.py', 'work/trans/ui_full_field.tsv', 'FIELD_TEXT2.BIN']),
     ('UI BATLE', ['tools/ui_build.py', 'work/trans/ui_full_batle.tsv', 'BATLE_TEXT2.BIN']),
     ('시스템메뉴 v1', ['tools/build_sysmenu.py']),
@@ -66,6 +67,8 @@ STEPS = [
     # ★맨 끝 — FDATA(font_apply 결과) 안에 8×8 한글 훅 블롭 + 메뉴 5모듈·BATLE.BIN 훅 + 메뉴 라벨. 그 모듈들을 만지는 빌더(시스템메뉴·설정·patch_extra 등) **뒤**
     ('반각 8×8 한글 훅', ['tools/build_half_hook.py']),
     ('  └ 훅 검산', ['tools/test_half_hook.py']),
+    # 말풍선(캔슬·카운터)·봉인 표시 그림 + 기습·선제 알림 가운데 — BATLE.BIN 은 훅 결과 위에, BBG 는 전투 그림·반각 뒤
+    ('전투 말풍선·알림 좌표', ['tools/battle_fix.py', 'work/dm', 'work/build']),
     # ★맨 끝 — 상영관 드라마 자막: E804.MDT(대사 빌더 결과) 적재 창을 늘려 블롭을 싣고(파일이 커짐 → build_iso 가 트랙 끝으로 옮김) + SYS_IP.BIN(IP 부트스트랩)
     ('드라마 자막', ['tools/build_drama.py']),
     ('  └ 자막 vhook 검산', ['tools/test_drama.py']),
@@ -96,7 +99,8 @@ def main():
         shutil.rmtree('work/build', ignore_errors=True)
         os.makedirs('work/build', exist_ok=True)
         print('work/build 비움')
-    for name, argv in STEPS:
+    fr = [i for i, (n, a) in enumerate(STEPS) if a[0].endswith(sys.argv[2])][0] if '--keep' in sys.argv and len(sys.argv) > 2 else 0
+    for name, argv in STEPS[fr:]:
         run(name, argv)
     print('\n' + '=' * 40 + '\n검사')
     for name, argv in CHECKS:

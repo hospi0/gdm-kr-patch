@@ -46,6 +46,14 @@ def glyph(ch):
             used.add(y)
             g[y][3] = 1
         return g
+    if jung == 15 and not jong:                          # ㅞ(웨·쉐…): 가로줄이 ㅔ 를 뚫고 지나가던 것(2026-12-25 실기) → 자음·ㅜ 는 0‥2열, ㅔ 는 3‥6열
+        g = [[0] * 8 for _ in range(8)]
+        hc._put(g, hc.CHO, hc.decompose(ch)[0], (0, 0, 3, 4))
+        for y in range(8):
+            g[y][4] = g[y][6] = 1
+        for y, x in ((5, 0), (5, 1), (5, 2), (6, 1), (7, 1), (6, 3)):
+            g[y][x] = 1
+        return g
     g = [list(r) for r in hc.glyph8(ch)]
     vert = jung in (0, 1, 2, 3, 4, 6, 20)
     if cho == 18 and vert and jong:                      # ㅎ + 세로 모음 + 받침 → 4×4 칸
@@ -56,6 +64,12 @@ def glyph(ch):
         for y in range(4):
             for x in range(4):
                 g[y][x] = 1 if _B4[y][x] == '#' else 0
+    if cho == 7 and jung in (8, 12, 13, 17, 18) and not jong:    # ㅂ + 가로 모음: 아래 두 줄이 다 차서 «브»가 «므»로 보임(2026-12-25 실기)
+        rows = [y for y in range(8) if g[y][1] and g[y][5] and not (g[y][0] or g[y][6])]
+        if rows and rows == list(range(rows[0], rows[-1] + 1)) and len(rows) == 4:
+            for k, y in enumerate(rows):
+                for x in range(1, 6):
+                    g[y][x] = 1 if x in (1, 5) or k in (1, 3) else 0
     if cho == 10 and jung in (8, 12, 13, 17, 18) and not jong:   # ㅆ + 가로 모음(ㅗㅛㅜㅠㅡ): 위 3줄 + 빈 줄(«쏘» 실기 «이상함»)
         for y in range(4):
             for x in range(8):

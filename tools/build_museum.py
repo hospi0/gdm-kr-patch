@@ -85,6 +85,17 @@ def main():
             #    각 문자열을 원래 길이까지 공백으로 되돌리는 데 먼저 쓰고,
             #    그래도 남으면 마지막 문자열 뒤에 붙인다(전부 공백이라 무해).
             room = (hi - lo) - sum(len(e) + 1 for e in enc)
+            # 넘치면 넘친 만큼만 둘째 후보(짧은 꼴)로 — 이름이 긴 것부터
+            for i in sorted(range(len(ss)), key=lambda i: -len(enc[i])):
+                if room >= 0:
+                    break
+                c = KO.get(ss[i][2].rstrip('　 ')) or KO.get(ss[i][2]) or []
+                if ss[i][1] and len(c) > 1:
+                    e = B.encode_with_vars(c[1], KOCODES)
+                    if len(e) < len(enc[i]):
+                        room += len(enc[i]) - len(e)
+                        enc[i] = e
+                        print('    짧은 꼴', c[1])
             if room < 0:
                 raise SystemExit('%s/%s 예산 초과 %d B' % (fn, name, -room))
             final = list(enc)

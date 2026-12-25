@@ -22,15 +22,15 @@ LABELS = {
     'コウゲキ': '공격', 'ボウギョ': '방어', 'コウドウ': '행동', 'イドウ': '이동',
     'チカラ': '힘', 'タイリョク': '체력', 'スバヤサ': '민첩', 'ソウリョク': '지력',
     'ブキ': '무기', 'タテ': '방패', 'ヨロイ': '갑옷', 'カブト': '투구', 'クツ': '신발', 'アクセサリー': '장신구',
-    'スキル': '스킬', 'マホウ': '마법', 'ゴールド': '골드', 'シュトク': '습득',
+    'スキル': '스킬', 'マホウ': '마법', 'ゴールド': ' 골드', 'シュトク': '습득',
     'スキルアップパラメータ': '스킬업 능력치',
     'ウリネ': '판매가', 'マナエッグ': '마나 에그', 'シュウトクマホウ': '습득 마법', 'ゴウセイゾクセイ': '합성 속성',
     'イナズマ': '번개', 'フブキ': '눈보라', 'シンリン': '삼림', 'バクレツ': '폭렬',
     'ゲンザイ': '현재',
     # ⛔'ゲームアーツ' 는 세이브 파일 설명(백업 RAM 주석)으로 쓰일 수 있어 원래대로 — 본체 메모리 관리 화면에서 한글 바이트가 깨진다
 }
-NAMES = [('ジャスティン', '저스틴'), ('フィーナ', '피나'), ('スー', '수'), ('ガドイン', '가드인'),
-         ('ラップ', '랩'), ('ミルダ', '밀다'), ('ギド', '기드'), ('リエーテ', '리에테')]
+NAMES = [('ジャスティン', '저스틴'), ('フィーナ', '피나'), ('スー', '수'), ('ガドイン', '가드윈'),
+         ('ラップ', '라프'), ('ミルダ', '밀다'), ('ギド', '귀도'), ('リエーテ', '리에테')]
 _KATA = {T.decode_half(bytes([c])): c for c in range(0xA6, 0xE0)}
 
 
@@ -55,16 +55,27 @@ def plan(data, load):
     for pat in (seq, alt):
         i = data.find(pat)
         if i >= 0:
-            new = [K.encode(k) for _, k in NAMES]
-            body = b'\x00'.join(new)
-            room = len(pat) - 1
-            assert len(body) <= room, ('이름 표 넘침', len(body), room)
-            ops.append(('names', i, body + b' ' * (room - len(body)) + b'\x00'))
-            names_span = (i, i + len(pat))
+            # 작은 글자 표 바로 뒤가 큰 글자 표(둘 다 널을 세어 순번으로 읽음) — 두 표를 이어 다시 채우고 큰 글자 표 시작 주소만 옮긴다
+            import bintext as B
+            from runs_build import load_maps
+            fw = sum(len(B.encode(j)) + 1 for j, _ in NAMES); KO = load_maps()[1]; end = i + len(pat) + fw
+            half = b''.join(K.encode(k) + b'\x00' for _, k in NAMES); full = b''.join(B.encode(k, KO) + b'\x00' for _, k in NAMES)
+            refs = [a for a in range(0, len(data) - 3, 2) if struct.unpack_from('>I', data, a)[0] == load + i + len(pat)]
+            assert len(refs) == 1 and len(half) + len(full) <= end - i, ('이름 표', refs, len(half), len(full), end - i)
+            ops.append(('names', i, half + full + bytes(end - i - len(half) - len(full))))
+            ops.append(('names', refs[0], struct.pack('>I', load + i + len(half))))
+            names_span = (i, end)
             break
     else:
         names_span = (0, 0)
-    for m in re.finditer(rb'(?<=[\x00\xff])[\x20\x90\xa1-\xdf]{2,}(?=\x00)', data):
+    ms = list(re.finditer(rb'(?<![\x20\x90\xa1-\xdf])[\x20\x90\xa1-\xdf]{2,}(?=\x00)', data))
+    # 바로 앞이 이진 값(포인터 끝 바이트)이라 가타카나와 붙어 보이는 이름표 — 주소로 참조되면 이름표다(뮤지엄 SVLD ゲンザイ)
+    for jp in LABELS:
+        for pat in {kata_bytes(jp), kata_bytes(jp).replace(b'\xb0', b'\x90')}:
+            for m in re.finditer(re.escape(pat) + rb'\x20*(?=\x00)', data):
+                if any(x.start() == m.start() for x in ms): continue
+                if struct.pack('>I', load + m.start()) in data: ms.append(m); print('    붙은 이름표 %s 0x%X' % (jp, m.start()))
+    for m in ms:
         if names_span[0] <= m.start() < names_span[1]:
             continue
         s = m.group(0); jp = T.decode_half(s).rstrip()

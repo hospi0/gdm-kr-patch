@@ -1,10 +1,8 @@
 # -*- coding: utf-8 -*-
 """kocodes.tsv 의 전 슬롯에 실제 글리프를 그려 FDATA.BIN을 재빌드한다.
 
-폰트 = 갈무리11(Galmuri11, 12px 비트맵 글꼴) / 임계값 128 — 2026-10-14 사용자 «나눔고딕 너무 못생김, 갈무리11».
-  (이전: 나눔고딕 Bold 14px / 96 — 윤곽선 글꼴을 작게 흑백으로 끊어 획이 들쭉날쭉 + 게임이 가로로 한 번 더 굵게 해 뭉갬.
-   갈무리11 은 보통 굵기 — 게임의 가로 굵게(G|G>>1)가 얹혀 알맞게 굵어진다.)
-쉼표·마침표는 기준선에 가깝게 보이도록 dy를 살짝 내려서 그린다.
+폰트 = 네오둥근모(NeoDunggeunmo, 16px 비트맵 글꼴) — 2026-12-26 사용자 선택(갈무리11 12px 은 원본보다 작고 가늚).
+  게임이 가로로 한 점 더 굵게(G|G>>1) 찍으므로, 그때 메워질 1점 틈은 왼쪽 획을 한 점 줄여 남긴다(gap).
 """
 import os
 import sys
@@ -14,9 +12,31 @@ import font_build
 import font_codec as C
 from hangul_glyph import render
 
-GALMURI11 = r'C:\claude\utils\font\Galmuri-v2.40.3\Galmuri11.ttf'
-SIZE, THR = 12, 128
+NEODGM = r'C:\claude\utils\font\neodgm\neodgm.ttf'
+SIZE, THR = 16, 128
 PUNCT_DY = {',': 2, '.': 2}          # 쉼표·마침표는 기준선 쪽으로 내림
+
+
+def gap(rows):
+    """오른끝이 찼으면 한 칸 왼쪽으로 옮기고, 게임의 가로 굵게로 메워질 1점 틈을 남긴다"""
+    if any(v & 1 for v in rows) and not any(v & 0x8000 for v in rows):
+        rows = [v << 1 for v in rows]
+    out = []
+    for v in rows:
+        for x in range(1, 14):
+            if v >> (15 - x) & 1 and v >> (16 - x) & 1 and not v >> (14 - x) & 1 and v >> (13 - x) & 1:
+                v &= ~(1 << (15 - x))
+        out.append(v)
+    return out
+
+
+def glyph_rows(ch):
+    """글자 → 16행(글꼴 데이터 그대로). 그림에 글자를 박는 빌더(build_mtout_gfx)도 이것을 쓴다"""
+    if not ch.strip():
+        return [0] * 16
+    rows = gap(render(ch, NEODGM, SIZE, THR, dy=PUNCT_DY.get(ch, 0)))
+    assert any(rows), ('글꼴에 없는 글자', ch)
+    return rows
 
 
 def load_kocodes():
@@ -40,13 +60,19 @@ ALT_1BYTE = {0xCE: '두'}
 
 def main():
     kc = load_kocodes()
-    print('글리프 %d개 렌더 중 (갈무리11 %d/%d)…' % (len(kc), SIZE, THR))
+    print('글리프 %d개 렌더 중 (네오둥근모 %d/%d)…' % (len(kc), SIZE, THR))
     fd = open('work/dm/BIN_FDATA.BIN', 'rb').read()
     repl = {}
     for code, ch in list(kc.items()) + list(ALT_1BYTE.items()):
-        dy = PUNCT_DY.get(ch, 0)
-        rows = render(ch, GALMURI11, SIZE, THR, dy=dy)
+        rows = glyph_rows(ch)
         repl[code] = C.rows_to_raw(rows)
+    # 전투·메뉴 글 묶음 전용 1바이트 사본(へ ホ ム Q N U ○ 자리 — 번역문에서 안 쓰는 글자)
+    import codemap
+    from codemap_kanji_src import kanji_map
+    src = {}
+    for c, ch in sorted(list(codemap.base_map().items()) + list(kanji_map().items())): src.setdefault(ch, c)
+    for l in list(open('work/trans/kocodes_one.tsv', encoding='utf-8')) + list(open('work/trans/kocodes_scene.tsv', encoding='utf-8')):
+        a, ch = l.rstrip('\n').split('\t'); repl[int(a, 16)] = C.rows_to_raw(glyph_rows(ch)) if '가' <= ch <= '힣' else C.glyph_full(fd, src[ch])
 
     # ★2026-10-16 한자 칸 전부 비우기(사용자: 한자는 게임에서 다 없앤다) — 한글 아닌 한자 칸을 빈 글리프로.
     #   전각 폰트 구간에 자리가 생겨 반각 8×8 한글 훅 블롭(build_half_hook, FDATA 0x7800‥)이 들어간다.
@@ -61,7 +87,7 @@ def main():
         repl[c] = bytes(32)
     print('한자 칸 비움 %d개' % len(blank))
 
-    new_font = font_build.rebuild(fd, full=repl)
+    new_font = font_build.rebuild(fd, full=repl, share=True)
     if not font_build.verify(new_font, fd, full=repl):
         raise SystemExit('폰트 재빌드 검증 실패')
     os.makedirs('work/build', exist_ok=True)

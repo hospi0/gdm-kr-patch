@@ -36,7 +36,7 @@ sys.path.insert(0, 'tools')
 import gsprite as G
 import gsprite_comp as GC
 from hangul_glyph import render
-from font_apply import GALMURI11, SIZE as F_SIZE, THR as F_THR, PUNCT_DY
+from font_apply import glyph_rows, SIZE as F_SIZE, THR as F_THR, PUNCT_DY
 
 SRC, DST = 'work/dm_all', 'work/build'
 FN = 'FIELD_MTOUT.DAT'
@@ -61,7 +61,7 @@ STRIPS = [
 def glyph(ch):
     """16행 × 16비트 (좌열이 상위비트) — 글꼴 데이터(font_apply)와 «똑같은» 그림.
     굵게 하지 않음: 다른 종료 창·메뉴 글자는 게임이 가는 획 그대로 찍는다(2026-10-14 사용자 «통일»)."""
-    return render(ch, GALMURI11, SIZE, THR, dy=PUNCT_DY.get(ch, 0))
+    return glyph_rows(ch)
 
 
 def cell_mask(buf, off, w, x0, ink):

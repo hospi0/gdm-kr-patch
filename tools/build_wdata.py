@@ -57,6 +57,7 @@ def main():
     n_reuse = len(DIC)
     DIC2 = dict(wdata_ko.KO)
 
+    import names_tsv; DIC2.update({k: v.replace('+', '十') for k, v in names_tsv.load().items()})   # 통합 표가 먼저
     src = os.path.join(SRC, FN)
     dst = os.path.join(DST, FN)
     if not os.path.exists(dst):

@@ -2719,3 +2719,27 @@ VRAM 오프셋 = `0x866F7 − 0x7BDC7 = 0xA930`, 텍스처 시작 = `0xA930 − 
   `import sh2emu` …). **우리 `tools/` 와 이름이 겹치므로** 반드시 그 하위 디렉터리 안에서 돌린다.
 - 선택 의존: `numpy`, `PIL`.
 - 경로 기본값과 `GDM_BIOS`/`GDM_STATE`/`GDM_MG_STATEDIR` 는 저쪽 환경의 자리표시자다.
+
+## 2026-12-25 레벨업 팝업·작은 글씨
+- 레벨업 팝업은 글꼴이 아니라 구운 그림: BBG 이름표 블록(B001 0x10634 → VDP1 0x4000) 안 0x98E0+0x180k(48×16, 무기 6·속성 4), 능력치 0xA960·0xAAE0·0xAC60(40폭)·0xADA0·0xAF20. 색표 FCA0. `tools/build_battle_gfx.py` 의 `lvup`.
+- 8×8 한글 «웨»(ㅞ)·«브보부뷰»(ㅂ) 모양 고침(`tools/han8gdm.py`), 메뉴 머리 «골드» 한 칸 오른쪽(`tools/menu_labels.py`).
+- 원본 트랙 1 위치가 옮겨져 빌더 경로를 바꿈.
+
+## 2026-12-25 v0.91 다시 준비 — 용어 통일·미번역·깨진 문장
+- 대사 상자 868개를 원문과 짝지어 전수 대조(`tools/pair_audit.py` → `work/pairs.tsv`). 예전 «런 길이 고정 + 자동 줄이기» 때문에 조사·어미가 잘린 문장이 많았다.
+- 고침 = `tools/box_fix.py` + 입력 `work/trans/box_fix.txt`. 상자(2NNN/9NNN) 길이만 지키고 상자 안에서는 줄끼리 바이트를 나눠 쓴다. 제어 코드 순서·값 불변, 한 줄 19칸, 상자 밖 바이트가 원본과 다르면 되돌림. `build_all` 에서 strip_he 뒤·드라마 자막 앞. 295상자.
+- 글 상자 밖 명령을 덮던 줄 3곳(2000 0x1ADB, D800 0x15E, D804 0x156)은 runs.tsv 번역을 비움.
+- `runs_verify` 의 «불일치» 는 상자 교정 뒤로는 정상(런 위치가 달라짐). 판정은 pair_audit 로.
+- 글자 번호 고정: `work/trans/kocodes_v09.tsv`. `make_swap.py` 는 이 파일이 있으면 교환하지 않고, 명장면 목록에 못 쓰는 글자가 있으면 멈춘다.
+- 표기 기준: 간츠·살토·레크 광산·줄 재단·바알·광익인상·피피·록코·그렉·우미네코테이·니키·달링·기드·아렌트·레누·사바나 원야·몬스터의 책·스턴건·쟈보.
+- 묶음 `dist/gdm_KR_v0.91.zip` 패치md5 64F2AAAAE3FC6EBF58B182776E97D9D6. F: 설치함(같은 md5). 작업 폴더 트랙 = `work/out/`(`work/isolocal.py`).
+
+## 2026-12-26 큰 글꼴 네오둥근모 · 말풍선 그림 · 알림 가운데
+- `tools/font_apply.py` 네오둥근모 16px + 틈 보정, 끝 0x79AE → `build_half_hook.py` BLOB_OFF 0x7800→0x8000. `tools/battle_fix.py`·`fx_labels.py` 추가(본편과 공용, 본편 docs §10~11).
+- F: 트랙1 md5 F50FE09D38B4339598B7D7B943AE2C4C. `dist/gdm_KR_v0.91.zip` 은 이전 판(미교체).
+
+## 2026-12-25 v0.91 릴리즈 — 정식 한글판(스위치 HD 컬렉션) 표기로 통일
+- 이름·설명은 `work/trans/names.tsv`(본편과 공용, 원문 하나 = 번역 하나) + 뮤지엄 전용 설명 `dm_desc.tsv`. 대사 표기는 `rename.tsv` 를 `box_fix.py` 가 상자 안에서 적용(위 «표기 기준» 절은 옛 표기).
+- 글자 번호는 v0.9 고정(`kocodes_v09.tsv`), 새 음절은 뒤에만. 묶음 전용 1바이트 사본 `kocodes_one.tsv`, 명장면 목록용 `kocodes_scene.tsv`.
+- 도감 이름은 구역이 넘친 만큼만 붙여 쓴다(`build_museum.py`). 저장 화면 «げんざい» 는 붙은 이름표라 주소 참조로 찾는다(`menu_labels.py`).
+- 패치md5 F8BE79F0DB48EA3AC528256BC62EA1A1 = F: 설치본, zip F5E3557C8EA75DB974736025CABEC2CF.

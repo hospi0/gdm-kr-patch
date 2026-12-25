@@ -32,6 +32,7 @@ import bintext as B
 from runs_build import load_maps
 
 _, KO = load_maps()
+KO.update({b: int(a, 16) for a, b in (l.rstrip('\n').split('\t') for l in open('work/trans/kocodes_scene.tsv', encoding='utf-8'))})   # 허프만 트리에 잎이 있는 자리의 사본 글자
 
 SRC, DST = 'work/dm_all', 'work/build'
 FN = 'FIELD_SVRDT.DAT'

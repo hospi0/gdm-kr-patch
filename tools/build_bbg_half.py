@@ -22,6 +22,8 @@ import half_ko as K
 from runs_build import load_maps
 
 _, KO = load_maps()
+_one = os.path.join(ROOT, 'work', 'trans', 'kocodes_one.tsv')      # 묶음 글에서만 쓰는 1바이트 사본 글자(font_apply 가 같은 모양을 그려 둔다)
+if os.path.exists(_one): KO = {**KO, **{b: int(a, 16) for a, b in (l.rstrip('\n').split('\t') for l in open(_one, encoding='utf-8'))}}
 
 
 def names():
@@ -48,12 +50,39 @@ def half_decode_ko(bs):
     return ''.join(out)
 
 
+def extra():
+    m = {}
+    for l in open(os.path.join(ROOT, 'work', 'trans', 'batle_extra.tsv'), encoding='utf-8'):
+        if '\t' in l: a, b = l.rstrip('\n').split('\t')[:2]; m[B.encode(a)] = B.encode(b, KO)
+    return m
+
+
+EX = extra()                             # 제자리에 안 들어가는 설명 — 묶음을 다시 짤 때 온전히 넣는다
+
+
+import names_tsv
+NT = names_tsv.load()
+
+
+def full(orig_sec, cur_sec):
+    """설명 구역: 원문이 통합 표에 있으면 온전한 번역, 없으면 지금 빌드 조각"""
+    o, c = T.fw_split(orig_sec), T.fw_split(cur_sec); r = []
+    for i, x in enumerate(c):
+        j = B.decode(o[i]).strip() if i < len(o) and o[i] else ''
+        if j == '禁': r.append(b''); continue           # 안 쓰는 번호
+        r.append(B.encode(NT[j].replace('+', '十'), KO) if j in NT else EX.get(x, T.fw_rstrip(x)))
+    return r
+
+
 def join(strs):
     return b''.join(s + b'\x00' for s in strs)
 
 
-def rebuild(orig, cur, N, stub6=False):
-    off, ln = T.locate(orig)
+LEFTOVER = ('BATLE_B005.BBG', 'BATLE_B006.BBG', 'BATLE_B255.BBG') if os.path.exists(os.path.join(ROOT, 'work', 'trans', 'dm_desc.tsv')) else ()
+
+
+def rebuild(orig, cur, N, stub6=False, text2=False, name=''):
+    off, ln = (0, len(orig)) if text2 else T.locate(orig)
     So = T.sections(orig, off, ln)
     Sc = T.sections(cur, off, ln)
     o0, o1, o5 = (T.strings(So[i]) for i in (0, 1, 5))
@@ -86,13 +115,13 @@ def rebuild(orig, cur, N, stub6=False):
         jp = B.decode(s).strip()
         if not jp:
             continue
-        if jp == '禁':                    # 안 쓰는 아이템 번호의 채움 칸 — 반각·전각 둘 다 빈 문자열(순번 유지, 자리 확보)
+        if jp in ('禁', 'きんし'):                    # 안 쓰는 아이템 번호의 채움 칸 — 반각·전각 둘 다 빈 문자열(순번 유지, 자리 확보)
             n6[i] = b''
             if i < len(n5):
                 n5[i] = b''
             continue
         if jp in N:
-            # 구역 6(전각 도구 이름)은 전투에서 안 읽힘(영문 패치 읽기 감시 0회) — 넘침 때문에 지금 빌드 그대로 둔다
+            n6[i] = B.encode(N[jp].replace('+', '十'), KO)      # 전투 프로그램 0x13CC8·0x13DEA 가 구역 6 을 읽는다
             if i < len(n5):
                 n5[i] = H(N[jp]); expect[(5, i)] = half_decode_ko(H(N[jp]))
         else:
@@ -100,8 +129,11 @@ def rebuild(orig, cur, N, stub6=False):
     secs = list(Sc)
     # 설명·기타 구역(2·4·7)의 문자열 끝 공백 걷기 — 예전 제자리 빌드가 원문 길이까지 0x20 으로 채운 것(묶음을 다시 짜니 필요 없음)
     for k in (2, 4, 7):
-        secs[k] = b'\x00'.join(T.fw_rstrip(x) for x in T.fw_split(Sc[k]))
+        secs[k] = b'\x00'.join(full(So[k], Sc[k]))
     n6 = [T.fw_rstrip(x) for x in n6]
+    # 구역 8 첫 문구 = 개발용 눈금자(「123456789012345678 AIヘルプ」) — 0번 작전은 없다. 비워서 자리 확보
+    a8 = T.fw_split(So[8]); assert B.decode(a8[0]).startswith('1234567890'), B.decode(a8[0])
+    s8 = [T.fw_rstrip(x) for x in T.fw_split(Sc[8])]; s8[0] = b''; secs[8] = b'\x00'.join(s8)
     secs[0], secs[1], secs[3], secs[5], secs[6] = (b'\x00'.join(x) for x in (n0, n1, n3, n5, n6))
     # ★구역 시작은 4의 배수로(게임이 머리표 오프셋을 &~3 해서 쓴다 — WDATA 실기에서 순번 2칸 밀림 2026-10-16)
     for k in range(8):
@@ -113,6 +145,10 @@ def rebuild(orig, cur, N, stub6=False):
         secs[6] = b'\x00'.join(b'' for _ in n6)
         secs[6] += b'\x00' * (-len(secs[6]) % 4)
         body = b''.join(secs); total = 0x24 + len(body)
+    if total > ln and name in LEFTOVER:
+        # 뮤지엄 디스크에 남은 본편용 묶음(아이템 번호가 뮤지엄과 달라 쓰이지 않음) — 도구 큰 글자 이름은 비움(순번 유지)
+        secs[6] = b'\x00' * (len(n6) - 1); secs[6] += b'\x00' * (-len(secs[6]) % 4)
+        body = b''.join(secs); total = 0x24 + len(body)
     if total > ln:
         raise SystemExit('묶음 넘침 %d > %d' % (total, ln))
     hdr = []; p = 0x24
@@ -123,7 +159,7 @@ def rebuild(orig, cur, N, stub6=False):
     return bytes(out), off, ln, expect, miss, ln - total
 
 
-def verify(data, off, ln, expect, cur):
+def verify(data, off, ln, expect, cur, orig):
     S = T.sections(data, off, ln); bad = 0
     for (sec, i), want in expect.items():
         got = half_decode_ko(T.strings(S[sec])[i])
@@ -131,9 +167,9 @@ def verify(data, off, ln, expect, cur):
             bad += 1
             if bad < 5:
                 print('    ✗ 구역%d #%d %r != %r' % (sec, i, got, want))
-    Sc = T.sections(cur, off, ln)
+    Sc = T.sections(cur, off, ln); So = T.sections(orig, off, ln)
     for k in (2, 4, 7, 8):
-        a_, b_ = [T.fw_rstrip(x) for x in T.fw_split(S[k])], [T.fw_rstrip(x) for x in T.fw_split(Sc[k])]
+        a_, b_ = [T.fw_rstrip(x) for x in T.fw_split(S[k])], (full(So[k], Sc[k]) if k != 8 else [b''] + [T.fw_rstrip(x) for x in T.fw_split(Sc[k])][1:])
         while a_ and a_[-1] == b'': a_.pop()
         while b_ and b_[-1] == b'': b_.pop()
         if a_ != b_:
@@ -143,29 +179,25 @@ def verify(data, off, ln, expect, cur):
     return bad
 
 
+def one(f):
+    N = names(); dry = '--dry' in sys.argv
+    orig = open(os.path.join(ROOT, 'work', 'dm', f), 'rb').read(); bp = os.path.join(ROOT, 'work', 'build', f)
+    cur = open(bp, 'rb').read() if os.path.exists(bp) else orig
+    try: new, off, ln, expect, miss, left = rebuild(orig, cur, N, stub6=(f in ('BATLE_BTEST.BBG', 'BATLE_B108.BBG')), text2=f.endswith('TEXT2.BIN'), name=f)
+    except SystemExit as e: return f, str(e), 0, set(), 0
+    bad = verify(new, off, ln, expect, cur, orig)
+    if not dry: open(bp, 'wb').write(new)
+    return f, bad, len(expect), miss, left
+
+
 def main():
-    dry = '--dry' in sys.argv
-    N = names()
+    from multiprocessing import Pool
     files = sorted(f for f in os.listdir(os.path.join(ROOT, 'work', 'dm')) if f.endswith('.BBG'))
-    allmiss = set(); nbad = 0; slack = []
-    for f in files:
-        orig = open(os.path.join(ROOT, 'work', 'dm', f), 'rb').read()
-        bp = os.path.join(ROOT, 'work', 'build', f)
-        cur = open(bp, 'rb').read() if os.path.exists(bp) else orig
-        try:
-            new, off, ln, expect, miss, left = rebuild(orig, cur, N, stub6=(f == 'BATLE_BTEST.BBG'))
-        except SystemExit as e:
-            print('  ★%s: %s' % (f, e)); nbad += 1; continue
-        allmiss |= miss
-        bad = verify(new, off, ln, expect, cur)
-        nbad += bad; slack.append(left)
-        if not dry:
-            open(bp, 'wb').write(new)
-    print('BBG %d개  반각 %d문자열  여유 %d‥%d B  검산 불일치 %d' % (len(files), len(expect), min(slack), max(slack), nbad))
-    if allmiss:
-        print('  번역 없음(원문 유지) %d: %s' % (len(allmiss), ' / '.join(sorted(allmiss))[:400]))
-    if nbad:
-        raise SystemExit(1)
+    with Pool(6) as p: R = p.map(one, files, chunksize=4)
+    bad = [r for r in R if r[1]]; miss = set().union(*[r[3] for r in R])
+    print('BBG %d개  반각 %d  여유 %d‥%d B  문제 %s' % (len(R), max(r[2] for r in R), min(r[4] for r in R), max(r[4] for r in R), [(r[0], r[1]) for r in bad][:10]))
+    if miss: print('  번역 없음 %d: %s' % (len(miss), ' / '.join(sorted(miss))[:400]))
+    if bad: raise SystemExit(1)
 
 
 if __name__ == '__main__':
