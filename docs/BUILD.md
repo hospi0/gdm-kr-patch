@@ -42,6 +42,15 @@ python tools/build_iso.py                                     # ★허락 후
 ★`kocodes.tsv` 를 건드렸으면 `work/build` 를 지우고 **처음부터 전부** 다시 돌린다
 ([[feedback_slot_reassign_all_builders]]).
 
+v0.93부터는 위 결과(`work/build`) 위에 «본편 데이터로 시작»·본편 장비·반각 띄어쓰기를 얹는다.
+
+```
+python tools/build_equip.py --iso     # work/build → work/party_title/build·out (그란디아 본편 프로젝트가 옆에 있어야 함)
+python tools/check_equip.py
+python tools/check_party_title.py
+python tools/make_dist.py v0.93       # 배포 묶음
+```
+
 ## 2. 검사
 
 ```

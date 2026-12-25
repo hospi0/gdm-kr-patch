@@ -177,6 +177,12 @@ def main():
             ranges.append((pvd + 80, 8))
             plan.append((p, lba, len(data), data))
             print('  %-22s → 트랙 끝 LBA %d (%d B, 원래 자리 그대로 둠)' % (p, lba, len(data)))
+        if grown:                                        # 2번 트랙(음악)을 가리키는 디렉터리 항목 — 트랙 1 이 길어진 만큼 밀어야 한다(2026-12-26, 본편 build_disc 와 같음)
+            f.seek(0, 2); total = f.tell() // I.SECTOR; base_end = os.path.getsize(SRC) // I.SECTOR
+            rpos = find_record(f, '/CDDA1'); f.seek(rpos + 2); lba0 = struct.unpack('<I', f.read(4))[0]
+            if not other_src: assert lba0 == base_end + 150, lba0
+            f.seek(rpos + 2); f.write(struct.pack('<I', total + 150) + struct.pack('>I', total + 150)); ranges.append((rpos, 18))
+            print('  %-22s → LBA %d (음악 트랙)' % ('/CDDA1', total + 150))
         print('EDC/ECC 재계산 중…', flush=True)
         ns = cdrom_ecc.fix_sectors(f, ranges)
     print('  섹터 %d개 재계산' % ns)

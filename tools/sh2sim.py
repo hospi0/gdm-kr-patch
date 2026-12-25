@@ -50,6 +50,8 @@ def run(mem, pc, regs=None, stop=0xDEAD0000, calls=None, limit=5_000_000):
         h = op >> 12; lo4 = op & 15; lo8 = op & 0xFF
         if op == 0x0009: pass
         elif op == 0x000B: d = pr
+        elif op == 0x0008: T = 0
+        elif op == 0x0018: T = 1
         elif op & 0xF0FF == 0x400B: d = r[nn]; pr = pc + 4
         elif op & 0xF0FF == 0x402B: d = r[nn]
         elif op & 0xF0FF == 0x4022: r[nn] = (r[nn] - 4) & M32; mem.w32(r[nn], pr)
@@ -76,6 +78,10 @@ def run(mem, pc, regs=None, stop=0xDEAD0000, calls=None, limit=5_000_000):
             elif lo4 == 9: r[nn] &= r[m]
             elif lo4 == 0xA: r[nn] ^= r[m]
             elif lo4 == 0xB: r[nn] |= r[m]
+            elif lo4 == 4: v = r[m]; r[nn] = (r[nn] - 1) & M32; mem.w8(r[nn], v)
+            elif lo4 == 5: v = r[m]; r[nn] = (r[nn] - 2) & M32; mem.w16(r[nn], v)
+            elif lo4 == 0xC: v = r[nn] ^ r[m]; T = int(any(not v >> k & 255 for k in (0, 8, 16, 24)))      # cmp/str
+            elif lo4 == 0xD: r[nn] = (r[m] << 16 | r[nn] >> 16) & M32                                      # xtrct
             else: raise SystemExit('모름 %04X @%08X' % (op, pc))
         elif h == 0x6:
             if lo4 == 0: r[nn] = s8(mem.r8(r[m])) & M32
@@ -90,6 +96,8 @@ def run(mem, pc, regs=None, stop=0xDEAD0000, calls=None, limit=5_000_000):
             elif lo4 == 0xE: r[nn] = s8(r[m]) & M32          # exts.b (GDM 2026-10-16 추가)
             elif lo4 == 0xF: r[nn] = s16(r[m]) & M32         # exts.w
             elif lo4 == 0xB: r[nn] = (-r[m]) & M32
+            elif lo4 == 0x8: v = r[m]; r[nn] = v & 0xFFFF0000 | (v & 255) << 8 | v >> 8 & 255               # swap.b
+            elif lo4 == 0x9: v = r[m]; r[nn] = (v << 16 | v >> 16) & M32                                   # swap.w
             elif lo4 == 0x7: r[nn] = (~r[m]) & M32
             else: raise SystemExit('모름 %04X @%08X' % (op, pc))
         elif h == 0x3:
@@ -100,10 +108,17 @@ def run(mem, pc, regs=None, stop=0xDEAD0000, calls=None, limit=5_000_000):
             elif lo4 == 7: T = int(s32(r[nn]) > s32(r[m]))
             elif lo4 == 8: r[nn] = (r[nn] - r[m]) & M32
             elif lo4 == 0xC: r[nn] = (r[nn] + r[m]) & M32
+            elif lo4 == 0xE: v = r[nn] + r[m] + T; T = int(v > M32); r[nn] = v & M32                       # addc
+            elif lo4 == 0xA: v = r[nn] - r[m] - T; T = int(v < 0); r[nn] = v & M32                         # subc
             else: raise SystemExit('모름 %04X @%08X' % (op, pc))
         elif h == 0x4:
             if lo8 == 0x00: T = r[nn] >> 31; r[nn] = (r[nn] << 1) & M32
             elif lo8 == 0x01: T = r[nn] & 1; r[nn] >>= 1
+            elif lo8 == 0x21: T = r[nn] & 1; r[nn] = (s32(r[nn]) >> 1) & M32          # shar (2026-12-26)
+            elif lo8 == 0x04: T = r[nn] >> 31; r[nn] = (r[nn] << 1 | T) & M32          # rotl·rotr·rotcl·rotcr (2026-12-26)
+            elif lo8 == 0x05: T = r[nn] & 1; r[nn] = r[nn] >> 1 | T << 31
+            elif lo8 == 0x24: t = r[nn] >> 31; r[nn] = (r[nn] << 1 | T) & M32; T = t
+            elif lo8 == 0x25: t = r[nn] & 1; r[nn] = r[nn] >> 1 | T << 31; T = t
             elif lo8 == 0x08: r[nn] = (r[nn] << 2) & M32
             elif lo8 == 0x09: r[nn] >>= 2
             elif lo8 == 0x18: r[nn] = (r[nn] << 8) & M32
