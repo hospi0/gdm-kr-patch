@@ -13,3 +13,21 @@ def short(orig, table):
         except Exception: continue
         if s in table: out[x] = orig[x:z]
     return out
+
+
+def low(orig, table):
+    """둘째 바이트가 00 인 글자(左=10 00 · 敷 · 幅 · 偶 · 宅)가 든 이름 — 0 으로 쪼개면 이름이 잘려 빠진다(12-26 «左ゲソ»). 표의 이름을 바이트로 만들어 같은 칸 구조에서 찾는다"""
+    from runs_build import load_maps
+    rev, _ = load_maps(); out = {}
+    for s in table:
+        c = [rev.get(ch) for ch in s]
+        if None in c or not any(v >= 0xE0 and (v - 0xE0) % 256 == 0 for v in c): continue
+        raw = b''.join(bytes([v + 0x20]) if v < 0xE0 else bytes(((v - 0xE0) // 256 + 0x10, (v - 0xE0) % 256)) for v in c); i = orig.find(raw)
+        while i >= 0:
+            h = orig[i - 10:i].rstrip(b'\0')
+            if i >= 12 and not any(orig[i + len(raw):i + 20]) and h and len(h) <= 9 and all(map(OK, h)): out[i] = raw
+            i = orig.find(raw, i + 1)
+    return out
+
+
+def all_short(orig, table): return {**short(orig, table), **low(orig, table)}

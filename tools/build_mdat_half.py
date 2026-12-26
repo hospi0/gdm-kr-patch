@@ -75,7 +75,7 @@ def main():
                 else:
                     skip += 1
             pos = orig.find(raw, pos + 1)
-    for pos, raw in mdat_slots.short(orig, table).items():       # 3바이트 이하 이름
+    for pos, raw in mdat_slots.all_short(orig, table).items():       # 3바이트 이하 이름
         new, txt = fit(table[B.decode(raw)], 9); cur[pos - 10:pos] = new + bytes(10 - len(new)); touched.update(range(pos - 10, pos)); n += 1
     # 칸 밖 변화 0 (build_mdat 결과와 비교)
     prev = open(bp, 'rb').read() if os.path.exists(bp) else orig

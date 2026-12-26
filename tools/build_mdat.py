@@ -84,7 +84,7 @@ def main():
                     cur[pos + len(enc):end] = b'\x20' * (end - pos - len(enc))
                     a += 1
             pos = orig.find(raw, pos + 1)
-    sh = mdat_slots.short(orig, table)               # 3바이트 이하 이름
+    sh = mdat_slots.all_short(orig, table)               # 3바이트 이하 이름
     for pos, raw in sh.items():
         enc = B.encode_with_vars(table[B.decode(raw)], KO); assert len(enc) < 20
         cur[pos:pos + 20] = enc + b'\x20' * (len(raw) - len(enc)) + bytes(20 - max(len(enc), len(raw)))

@@ -8,7 +8,7 @@ m, same = E.mapping(); back = {b: a for a, b in m.items()}; bad = 0
 nm = lambda a: NT[E.NAME[1][a]]
 # --- WDATA: 게임이 읽는 방식(구역 시작 &~3 에서 0 을 센다)으로
 n, o = R('FIELD_WDATA.DAT'), K('FIELD_WDATA.DAT'); hn, ho = (struct.unpack('>13I', x[:52]) for x in (n, o)); assert len(n) <= E.LIMIT
-import half_space
+import half_space, battle_space as BS
 g = lambda d, h, k: (d[h[k] & ~3:].split(b'\0') if k in (2, 6) else T.fw_split(d[h[k] & ~3:]))
 for k in (2, 3, 4, 6, 7, 8):
     a, b = g(n, hn, k), g(o, ho, k)
@@ -44,6 +44,7 @@ for f in E.BATTLES:
             if k in (5, 6, 7) and i in back:
                 q = back[i]; w = {5: H(nm(q)), 6: B.encode(nm(q).replace('+', '十'), KO) if E.ROW[1][q][2] >> 4 == 0xC else b'', 7: B.encode(NT[E.DESC[q]], KO)}[k]
             elif k in (5, 6, 7) and E.empty(i): w = b''
+            if k in (4, 7, 8) and BS.width(w) > BS.BOX: w = b''.join(bytes([BS.NB]) if c == 0x20 and not sm else b_ for c, b_, sm in half_space.scan(w)[0])   # 전투 설명 18칸
             if x[i] != w: bad += 1; print(f, '구역', k, i, x[i][:12], w[:12]) if bad < 20 else None
     # 무기 그림(첫 구역 앞 네 소구역)이 본편과 같은지
     assert o[0x4c:0xe854] == base[0x4c:0xe854], f

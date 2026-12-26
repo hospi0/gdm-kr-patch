@@ -111,6 +111,7 @@ def main():
     shutil.copytree('work/build', 'work/party_title/build'); out['BIN_TITLE.BIN'] = T1; out['FIELD_SVLD.BIN'] = S1
     for f, d in out.items(): open(D + f, 'wb').write(d)
     import half_space; half_space.main('dm', D)          # 반각 띄어쓰기 마무리
+    import battle_space; battle_space.main('work/dm', D)          # 전투 설명 창 18칸
     if '--iso' in sys.argv:
         import build_iso as BI
         BI.BUILD = P.B; BI.DSTDIR = P.T + '/out'; BI.XDELTA = 'x'; sys.argv = ['x']; BI.main()

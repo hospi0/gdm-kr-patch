@@ -28,7 +28,8 @@ def syllables():
         a, b = line.split('\t')[:2]
         out.append((int(a, 16), b))
     need = needed()
-    seen, res = set(), []
+    # 번호 고정(v0.94, 579자): half_order.txt 순서 그대로, 새 음절은 뒤에만
+    res = list(open(os.path.join(ROOT, 'work', 'trans', 'half_order.txt'), encoding='utf-8').read().strip()); seen = set(res)
     for _, ch in sorted(out):
         if ch in need and ch not in seen:
             seen.add(ch); res.append(ch)
