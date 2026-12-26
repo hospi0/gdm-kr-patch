@@ -29,6 +29,7 @@ import sys
 sys.path.insert(0, 'tools')
 import bintext as B
 from runs_build import load_maps
+import mdat_slots
 
 _, KO = load_maps()
 
@@ -83,6 +84,11 @@ def main():
                     cur[pos + len(enc):end] = b'\x20' * (end - pos - len(enc))
                     a += 1
             pos = orig.find(raw, pos + 1)
+    sh = mdat_slots.short(orig, table)               # 3바이트 이하 이름
+    for pos, raw in sh.items():
+        enc = B.encode_with_vars(table[B.decode(raw)], KO); assert len(enc) < 20
+        cur[pos:pos + 20] = enc + b'\x20' * (len(raw) - len(enc)) + bytes(20 - max(len(enc), len(raw)))
+    print('짧은 이름 %d칸' % len(sh)); a += len(sh)
     print('매칭 %d  반영 %d  예산초과 %d' % (m, a, o))
 
     if a:
